@@ -26,13 +26,13 @@
 	"dependencies": {
 		"@ffmpeg/ffmpeg": "^0.12.15",
 		"@ffmpeg/util": "^0.12.2",
-		"@opendaw/lib-dom": "0.0.77",
-		"@opendaw/lib-dsp": "0.0.77",
-		"@opendaw/lib-midi": "0.0.59",
-		"@opendaw/studio-adapters": "0.0.99",
-		"@opendaw/studio-core": "0.0.126"
+		"@opendaw/lib-dom": "0.0.97",
+		"@opendaw/lib-dsp": "0.0.103",
+		"@opendaw/lib-midi": "0.0.84",
+		"@opendaw/studio-adapters": "0.5.1",
+		"@opendaw/studio-core": "0.4.1"
 	},
 	"devDependencies": {
-		"typescript": "~5.9.3"
+		"typescript": "~7.0.2"
 	}
 }
