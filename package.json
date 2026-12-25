@@ -1,7 +1,7 @@
 {
 	"name": "audiobus-output-opendaw-vaporisateur",
 	"version": "0.1.0",
-	"description": "openDAW's Vaporisateur synthesiser as an audiobus instrument and output",
+	"description": "openDAW synthesizers, samplers, modelled instruments and drums for audiobus",
 	"type": "module",
 	"repository": {
 		"type": "git",
@@ -26,11 +26,17 @@
 	"dependencies": {
 		"@ffmpeg/ffmpeg": "^0.12.15",
 		"@ffmpeg/util": "^0.12.2",
-		"@opendaw/lib-dom": "0.0.97",
-		"@opendaw/lib-dsp": "0.0.103",
-		"@opendaw/lib-midi": "0.0.84",
-		"@opendaw/studio-adapters": "0.5.1",
-		"@opendaw/studio-core": "0.4.1"
+		"@opendaw/lib-box": "0.0.112",
+		"@opendaw/lib-dom": "0.0.101",
+		"@opendaw/lib-dsp": "0.0.106",
+		"@opendaw/lib-midi": "0.0.88",
+		"@opendaw/lib-std": "0.0.93",
+		"@opendaw/studio-adapters": "0.7.7",
+		"@opendaw/studio-boxes": "0.0.132",
+		"@opendaw/studio-core": "0.5.12",
+		"@opendaw/studio-core-wasm": "0.3.12",
+		"@opendaw/studio-sdk": "0.1.11",
+		"spessasynth_core": "4.4.10"
 	},
 	"devDependencies": {
 		"typescript": "~7.1.2"

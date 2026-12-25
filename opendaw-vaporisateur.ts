@@ -1,4 +1,5 @@
 import { createVaporisateurEngine, type VaporisateurEngine } from "./vaporisateur-engine.ts"
+import { instrumentName, instruments, type InstrumentKey } from "./instruments.ts"
 
 /** Output trim (+12 dB) that matches Vaporisateur's loudness to audiobus's other engines. */
 export const VAPORISATEUR_TRIM = 10 ** (12 / 20)
@@ -16,33 +17,42 @@ export interface VaporisateurOptions {
 	release?: number
 	filterCutOff?: number
 	filterResonance?: number
-	/** URL of openDAW's processors.js; defaults to "<base>opendaw/processors.js". */
+	/** Override the SDK's AudioWorklet module URL. */
 	processorsUrl?: string
+	sample?: AudioBuffer
+	soundfont?: ArrayBuffer
 	slideDuration?: number
 	fadeDuration?: number
 	oscillator?: { type: "sine" | "triangle" | "sawtooth" | "square" }
 }
 
-/** OpenDAW's polyphonic subtractive synth; implements audiobus's IAudioOutput. */
-export default class OpenDAWVaporisateur {
+/** The existing two-argument constructor continues to create Vaporisateur. */
+export default class OpenDAWInstrument {
 	static ID = 0
-	readonly uuid = `OpenDAWVaporisateur-${OpenDAWVaporisateur.ID++}`
-	readonly options: Required<Omit<VaporisateurOptions, "title" | "processorsUrl">> &
-		Pick<VaporisateurOptions, "title" | "processorsUrl">
+	readonly uuid: string
+	readonly options: Required<
+		Omit<VaporisateurOptions, "title" | "processorsUrl" | "sample" | "soundfont">
+	> &
+		Pick<VaporisateurOptions, "title" | "processorsUrl" | "sample" | "soundfont">
 	readonly output: GainNode
 	readonly requiresConnectionControl = false
 	readonly activeNotes = new Set<number>()
 	#engine: VaporisateurEngine | null = null
+	#source: Pick<VaporisateurOptions, "sample" | "soundfont"> = {}
+	#fileName = ""
 	#connecting: Promise<void> | null = null
 	#generation = 0
 	#timers = new Map<number, ReturnType<typeof setTimeout>>()
 
 	constructor(
 		readonly audioContext: BaseAudioContext,
-		options: VaporisateurOptions = {}
+		options: VaporisateurOptions = {},
+		readonly key: InstrumentKey = "Vaporisateur"
 	) {
+		this.uuid = `OpenDAW${key}-${OpenDAWInstrument.ID++}`
 		this.options = {
-			gain: 0.2,
+			// Leave extra headroom for drum transients at full MIDI velocity.
+			gain: key.startsWith("OpenDrum") || key === "Playfield" ? 0.14 : 0.2,
 			attack: 0.005,
 			decay: 0.1,
 			sustain: 0.5,
@@ -59,13 +69,13 @@ export default class OpenDAWVaporisateur {
 	}
 
 	get name() {
-		return "OpenDAW Vaporisateur"
+		return "OpenDAW " + instrumentName(this.key)
 	}
 	get title() {
 		return this.options.title ?? this.name
 	}
 	get description() {
-		return "OpenDAW polyphonic subtractive synthesizer with dual oscillators, filter and ADSR"
+		return instruments[this.key][0]
 	}
 	get isConnected() {
 		return this.#engine !== null
@@ -128,7 +138,11 @@ export default class OpenDAWVaporisateur {
 		}
 		const generation = this.#generation
 		const connecting = (async () => {
-			const engine = await createVaporisateurEngine(this.audioContext, this.options)
+			const engine = await createVaporisateurEngine(
+				this.audioContext,
+				{ ...this.options, ...this.#source },
+				this.key
+			)
 			if (generation !== this.#generation) {
 				engine.dispose()
 				return
@@ -144,6 +158,44 @@ export default class OpenDAWVaporisateur {
 				this.#connecting = null
 			}
 		}
+	}
+
+	get fileName() {
+		return this.#fileName
+	}
+
+	/** Keep the current patch playable until its replacement is ready. */
+	async loadFile(file: File): Promise<void> {
+		if (!this.#engine || instruments[this.key][1] !== "sampling") {
+			throw new Error("Select a connected openDAW sampler first")
+		}
+		const generation = ++this.#generation
+		const bytes = await file.arrayBuffer()
+		const source: Pick<VaporisateurOptions, "sample" | "soundfont"> = {}
+		if (this.key === "Soundfont") {
+			const { SoundBankLoader } = await import("spessasynth_core")
+			// Validate before starting the worklet, which loads its bank asynchronously.
+			SoundBankLoader.fromArrayBuffer(bytes)
+			source.soundfont = bytes
+		} else {
+			source.sample = await this.audioContext.decodeAudioData(bytes)
+		}
+		if (generation !== this.#generation) return
+		const next = await createVaporisateurEngine(
+			this.audioContext,
+			{ ...this.options, ...source },
+			this.key
+		)
+		if (generation !== this.#generation) {
+			next.dispose()
+			return
+		}
+		next.output.connect(this.output)
+		this.allNotesOff()
+		this.#engine.dispose()
+		this.#engine = next
+		this.#source = source
+		this.#fileName = file.name
 	}
 
 	noteOn(noteNumber: number, velocity = 127, _arp = null, delay = 0) {
@@ -202,6 +254,8 @@ export default class OpenDAWVaporisateur {
 	}
 
 	async dispose(): Promise<void> {
+		this.#source = {}
+		this.#fileName = ""
 		this.output.disconnect()
 		await this.disconnect()
 	}

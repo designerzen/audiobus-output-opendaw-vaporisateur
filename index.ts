@@ -1,11 +1,12 @@
 /**
  * audiobus-output-opendaw-vaporisateur
- * openDAW's Vaporisateur synthesiser as an audiobus instrument and output.
+ * openDAW's instruments for audiobus, including the original Vaporisateur output.
  *
  * Importing this entry is side-effect free: openDAW (which needs a browser) loads only when an
  * instrument is created.
  */
 import type { VaporisateurOptions } from "./opendaw-vaporisateur.ts"
+import { instrumentName, instruments, type InstrumentKey } from "./instruments.ts"
 
 export type { VaporisateurOptions } from "./opendaw-vaporisateur.ts"
 export type OpenDAWVaporisateur = import("./opendaw-vaporisateur.ts").default
@@ -13,7 +14,7 @@ export type OpenDAWVaporisateur = import("./opendaw-vaporisateur.ts").default
 export const VAPORISATEUR_ID = "opendaw-vaporisateur"
 
 const name = "openDAW Vaporisateur"
-const description = "Vaporisateur instrument using openDAW framework"
+const description = instruments.Vaporisateur[0]
 
 /** Load the instrument class on demand. */
 export async function loadVaporisateur() {
@@ -44,6 +45,26 @@ export const vaporisateurInstrument = {
 	category: "synthesis",
 	create: createVaporisateur
 } as const
+
+export const openDAWInstruments = (Object.keys(instruments) as InstrumentKey[]).map((key) => {
+	if (key === "Vaporisateur") {
+		return vaporisateurInstrument
+	}
+	const label = instrumentName(key)
+	const [description, category] = instruments[key]
+	return {
+		id: "opendaw-" + label.toLowerCase().replace(" ", "-"),
+		name: "openDAW " + label,
+		description,
+		category,
+		async create(context: BaseAudioContext, options: VaporisateurOptions = {}) {
+			const Instrument = await loadVaporisateur()
+			const instrument = new Instrument(context, options, key)
+			await instrument.connect()
+			return instrument
+		}
+	}
+})
 
 /** Pass to audiobus's registerOutput() to add Vaporisateur to its outputs. */
 export const vaporisateurOutput = {
